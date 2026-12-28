@@ -133,7 +133,7 @@ for (const s of ships?.ships || []) {
     t: 'ship',
     n: s.name,
     s: [s.manufacturer, s.career, s.role].filter(Boolean).join(' · '),
-    d: { ...s, buy: [], rent: [], wikiUrl: `https://starcitizen.tools/${encodeURIComponent(s.shortName.replace(/ /g, '_'))}` },
+    d: { ...s, size: s.size === 'undefined' ? null : s.size, buy: [], rent: [], wikiUrl: `https://starcitizen.tools/${encodeURIComponent(s.shortName.replace(/ /g, '_'))}` },
   };
   for (const k of [s.name, s.shortName]) if (!shipByName.has(norm(k))) shipByName.set(norm(k), e);
 }
@@ -398,7 +398,7 @@ for (const ship of new Set(shipByName.values())) {
       const noMaker = x.replace(/^(Aegis|Anvil|Aopoa|Argo|Banu|C\.O\.|Consolidated Outland|Crusader|Drake|Esperia|Gatac|Greycat|Kruger|Mirai|MISC|Origin|RSI|Tumbril|Vanduul)\s+/, '');
       for (const y of [x, noMaker]) {
         const noHm6 = y.replace(/^HM6\s+/, '');
-        const plain = noHm6.replace(/\s+(Limited|Pirate|Cool Metal Color|Orange Line|Snowland Color|Destroyer)$/i, '').replace(/^Hornet (F7\S*) /, '$1 Hornet ');
+        const plain = noHm6.replace(/\s+(Limited|Pirate|Cool Metal Color|Orange Line|Snowland Color|Destroyer)$/i, '').replace(/^Hornet (F7\S*) /, '$1 Hornet ').replace(/^MPUV$/, 'MPUV Tractor'); // renamed in 5.0.0, the wiki page not yet
         out.push(y, noHm6, plain, plain.replace(/(\S+)$/, (w) => w.toUpperCase()));
       }
     }
@@ -481,7 +481,15 @@ for (const it of items.values()) {
 const seenMission = new Set();
 const missionTitleKey = new Map(); // mission entry -> the key of the contract title it stands for
 for (const m of wiki?.missions || []) {
-  if (m.title.startsWith('[')) continue; // fill-in title: only used to place blueprint missions
+  if (isJunk(m.title) || m.title.startsWith('[')) continue; // fill-in title: only used to place blueprint missions
+  // A title the wiki made out of the contract's code name, with no text: scmdb.net has the real ones, or the
+  // contract is not offered.
+  if (!m.description && m.debugName && flat(m.debugName).endsWith(flat(m.title))) {
+    const real = scmdbByDebug.get(m.debugName);
+    if (!real) continue;
+    m.title = real.title;
+    m.description = real.description;
+  }
   const k = norm(m.title);
   const rewards = bpByMission.get(k)?.bps;
   const dupKey = `${k}|${m.giver}|${m.rewardMin}`;
@@ -608,7 +616,7 @@ for (const e of entries) {
   const ref = missionTitleKey.get(e);
   if (e.t !== 'mission' || !ref) continue;
   let list = [];
-  if (ref.exact) {
+  if ('exact' in ref) { // null for the wiki's tutorials, which have no contract
     const seed = scmdbByDebug.get(ref.exact);
     if (seed) { list = [seed]; coveredKeys.add(titleKey(seed.title)); }
   } else {
@@ -914,6 +922,12 @@ if (componentsRaw) {
     const { uuid, name, ...comp } = c;
     e.d.comp = comp;
     matched++;
+  }
+  // The wiki files some ships' pilot guns as turrets and gives no pilot DPS (since 5.0.0): add their burst DPS up.
+  for (const { t, d } of entries) {
+    if (t !== 'ship' || d.pilotDps > 0) continue;
+    const guns = (d.loadout || []).filter((l) => l.type === 'WeaponGun' && l.control === 'pilot');
+    d.pilotDps = guns.reduce((sum, l) => sum + (byName.get(norm(l.item))?.weapon?.burst || 0), 0) || undefined;
   }
   console.log(`components: ${matched} items with full figures, of ${componentsRaw.components.length} read`);
 }

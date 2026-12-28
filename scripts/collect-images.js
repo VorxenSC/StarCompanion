@@ -19,7 +19,7 @@ async function main() {
       const noMaker = x.replace(/^(Aegis|Anvil|Aopoa|Argo|Banu|C\.O\.|Consolidated Outland|Crusader|Drake|Esperia|Gatac|Greycat|Kruger|Mirai|MISC|Origin|RSI|Tumbril|Vanduul)\s+/, '');
       for (const y of [x, noMaker]) {
         const noHm6 = y.replace(/^HM6\s+/, '');
-        const plain = noHm6.replace(/\s+(Limited|Pirate|Cool Metal Color|Orange Line|Snowland Color|Destroyer)$/i, '').replace(/^Hornet (F7\S*) /, '$1 Hornet ');
+        const plain = noHm6.replace(/\s+(Limited|Pirate|Cool Metal Color|Orange Line|Snowland Color|Destroyer)$/i, '').replace(/^Hornet (F7\S*) /, '$1 Hornet ').replace(/^MPUV$/, 'MPUV Tractor'); // renamed in 5.0.0, the wiki page not yet
         out.push(y, noHm6, plain, plain.replace(/(\S+)$/, (w) => w.toUpperCase()));
       }
     }

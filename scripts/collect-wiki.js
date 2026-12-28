@@ -13,7 +13,10 @@ async function fetchAll(endpoint) {
   const rest = await pool(pages, 3, (n) => getJson(url(n)), { delayMs: 100, onProgress: progress(endpoint) });
   const failed = rest.filter((r) => r.error);
   if (failed.length) throw new Error(`${endpoint}: ${failed.length} pages failed (${failed[0].error})`);
-  return [first, ...rest].flatMap((r) => r.data);
+  const all = [first, ...rest];
+  // The API's page count can lag behind its data (5.0.0: 64 listed, 67 there), so read on past a full last page.
+  while (all[all.length - 1].data.length === PAGE_SIZE) all.push(await getJson(url(all.length + 1)));
+  return all.flatMap((r) => r.data);
 }
 
 const en = (d) => (d && typeof d === 'object' ? d.en_EN || Object.values(d)[0] : d) || null;
